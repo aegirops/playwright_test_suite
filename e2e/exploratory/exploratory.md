@@ -1,173 +1,152 @@
-# Cahier des charges — Nuxt Dashboard Template
+# Exploration — Nuxt Dashboard Template (http://localhost:3001)
 
-> Document reconstruit par exploration manuelle (MCP Playwright) de l'application déployée sur
-> https://dashboard-template.nuxt.dev, croisée avec le code source du dépôt (`app/`, `server/`).
+> Exploration réalisée avec le navigateur intégré à VS Code (date : 2026-11-13).
+> Objectif : reconstruire la spec fonctionnelle de l'application et noter les écarts avec le document `exploratory copy.md`
+> (qui décrit le déploiement public `dashboard-template.nuxt.dev`).
 
-## 1. Contexte et objectif
+## 1. Vue d'ensemble
 
-L'application est un **tableau de bord d'administration (back-office)** de type SaaS, permettant à un
-utilisateur authentifié de :
-- suivre des indicateurs commerciaux (ventes, clients, revenus, conversions) ;
-- gérer une base de clients ;
-- consulter une messagerie interne (inbox) ;
-- gérer les paramètres du compte, de l'équipe et de la sécurité.
+- Titre de page : "Nuxt Dashboard Template".
+- Utilisateur connecté (sans écran de login) : **Benjamin Canac** (`@benjamincanac`, email `ben@nuxtlabs.com`).
+- Layout commun : sidebar à gauche + zone de contenu avec `h1` = titre de la section.
+- Bandeau cookies présent au chargement de chaque page : texte "We use first-party cookies to enhance your experience on our website." avec **Accept** et **Opt out**.
+- Temps de chargement affiché en bas à gauche (ex. 632 ms au premier chargement, 91 à 184 ms ensuite).
 
-Stack technique observée : Nuxt 3 + Nuxt UI (composants `U*`), rendu SPA/SSR, données mockées via
-une API interne (`server/api/*.ts`).
+## 2. Sidebar
 
-## 2. Structure générale de l'interface
+- Sélecteur d'équipe en haut : bouton "Nuxt Nuxt".
+- Bouton de recherche "Search…" avec raccourci `⌘ K`.
+- Navigation :
+  - **Home** → `/`
+  - **Inbox** → `/inbox`, badge de non-lus = **4**
+  - **Customers** → `/customers`
+  - **Settings** (sous-menu déplié par défaut) → **General** `/settings`, **Members** `/settings/members`, **Notifications** `/settings/notifications`, **Security** `/settings/security`
+- Liens externes en bas : **Feedback** et **Help & Support** (pointent vers `github.com/nuxt-ui-templates/dashboard`).
+- Bouton utilisateur en bas : "Benjamin Canac".
+- Bouton **Collapse sidebar** dans l'en-tête de chaque page.
 
-### 2.1 Barre latérale (sidebar), commune à toutes les pages
-- Logo/organisation "Nuxt" avec sélecteur (bouton "Nuxt Nuxt", ouvre un menu de switch d'équipe).
-- Champ de recherche globale "Search…" avec raccourci clavier `⌘K` (Cmd Palette).
-- Menu de navigation principal :
-  - **Home** (`/`)
-  - **Inbox** (`/inbox`) avec badge indiquant le nombre de messages non lus (ex. "4")
-  - **Customers** (`/customers`)
-  - **Settings** (menu extensible) → General (`/settings`), Members (`/settings/members`),
-    Notifications (`/settings/notifications`), Security (`/settings/security`)
-- Menu secondaire en bas : liens externes "Feedback" et "Help & Support" (vers le repo GitHub du
-  template).
-- Bouton utilisateur en bas de la sidebar (avatar + nom, "Benjamin Canac") ouvrant un menu
-  utilisateur (`UserMenu`).
-- Bouton "Collapse/Open sidebar" pour réduire/agrandir la barre latérale (responsive).
-- Un bandeau de consentement cookies ("We use first-party cookies…") avec actions **Accept** /
-  **Opt out**, affiché en surcouche sur toutes les pages.
+## 3. Home (`/`)
 
-### 2.2 En-tête de page
-Chaque page affiche un titre (`h1`) correspondant à la section active, et parfois des actions
-contextuelles à droite (ex. boutons d'icône sur Home, bouton "New customer" sur Customers).
+- `h1` : "Home".
+- Sélecteur de période : bouton de date **"Oct 30, 2026 - Nov 13, 2026"** (plage par défaut : 15 derniers jours) et combobox de granularité, valeur par défaut **daily**.
+- 4 cartes KPI, chacune cliquable et redirigeant vers `/customers` :
 
-## 3. Page Home (`/`)
-
-### 3.1 Filtres de période
-- Sélecteur de plage de dates (ex. "Aug 31, 2026 - Sep 14, 2026") ouvrant un date range picker.
-- Sélecteur de granularité : `daily` / `weekly` / `monthly` (type `Period`).
-
-### 3.2 Cartes statistiques (KPI)
-4 cartes cliquables (redirigent vers `/customers`), chacune avec icône, libellé, valeur et variation
-en % (positive en vert, négative en rouge) :
-| KPI | Exemple de valeur | Format |
+| KPI | Valeur observée | Variation observée |
 |---|---|---|
-| Customers | 452 | Nombre entier |
-| Conversions | 1469 | Nombre entier |
-| Revenue | $466,968 | Devise USD |
-| Orders | 133 | Nombre entier |
+| Customers | 438 | -11 % |
+| Conversions | 1381 | +7 % |
+| Revenue | $247,539 | +30 % |
+| Orders | 266 | +13 % |
 
-### 3.3 Graphique de revenus
-- Zone de graphique (area chart) affichant l'évolution du revenu jour par jour sur la période
-  sélectionnée, avec axe des abscisses en dates ("1 Sep", "2 Sep", …) et une valeur totale mise en
-  avant (ex. "$79,078").
+- Bloc graphique "Revenue" : le contenu est rendu côté client (`HomeChart.client.vue`), la snapshot n'expose qu'un paragraphe "---". Le graphique est donc à vérifier visuellement ou via un test d'attribut.
+- Tableau des dernières ventes (5 lignes, pas de pagination) :
+  - Colonnes : **ID** (`#4597`…), **Date** (ex. "Nov 13, 02:49"), **Status** (badge `paid` / `failed`), **Email**, **Amount** (en **€**, ex. "€398.00").
+  - Les lignes observées sont `#4597`, `#4596`, `#4598`, `#4599`, `#4600`. Les IDs ne sont pas dans l'ordre chronologique.
 
-### 3.4 Table des dernières ventes (Sales)
-Colonnes : **ID**, **Date**, **Status** (`paid` | `failed` | `refunded`), **Email**, **Amount**
-(devise €). Les 5 dernières ventes sont affichées sans pagination visible sur la home.
+## 4. Customers (`/customers`)
 
-## 4. Page Customers (`/customers`)
+- `h1` : "Customers".
+- Bouton **New customer** dans l'en-tête → ouvre une modale.
+  - Titre : "New customer", sous-titre : "Add a new customer to the database".
+  - Champs : **Name** et **Email** (pas de champ Username ni Status, contrairement au cahier des charges de référence).
+  - Boutons : **Cancel** et **Create**.
+- Barre d'outils :
+  - Champ **"Filter emails..."**.
+  - Bouton **Delete** avec compteur de sélection (ex. "Delete 1"). Il est actif car une ligne est cochée par défaut.
+  - Combobox **All** (filtre de statut).
+  - Bouton **Display** (gestion des colonnes).
+- Table :
+  - Colonnes : case à cocher (en-tête à l'état "mixed"), **ID**, **Name** (nom + `@username`), **Email** (bouton de tri), **Location**, **Status** (badge), colonne d'actions (bouton kebab par ligne).
+  - Ligne 2 (Jordan Brown) cochée par défaut.
+  - Statuts observés : `subscribed` (vert), `unsubscribed` (rouge), `bounced` (jaune).
+  - Données de la première page : 1 Alex Smith (New York, USA, subscribed), 2 Jordan Brown (London, UK, unsubscribed), 3 Taylor Green (Paris, France, bounced), 4 Morgan White (Berlin, Germany, subscribed), 5 Casey Gray (Tokyo, Japan, subscribed), 6 Jamie Johnson (Sydney, Australia, subscribed), 7 Riley Davis (New York, USA, subscribed), 8 Kelly Wilson (London, UK, subscribed), 9 Drew Moore (Paris, France, bounced), 10 Jordan Taylor (Berlin, Germany, subscribed).
+- Pied de table : "1 of 20 row(s) selected." et pagination **First page / Previous page / Page 1 / Page 2 / Next page / Last page**. Il y a 10 lignes par page et 20 clients au total.
 
-### 4.1 Barre d'outils
-- Bouton **"New customer"** (en-tête) → ouvre une modale de création (`AddModal.vue`) avec un
-  formulaire (nom, email, etc.).
-- Champ de filtre texte **"Filter emails..."** pour rechercher un client par email.
-- Bouton **"Delete"** avec compteur de sélection (actif si des lignes sont cochées) → ouvre une
-  modale de confirmation (`DeleteModal.vue`).
-- Sélecteur **"All"** (filtre par statut probable : subscribed / unsubscribed / bounced).
-- Bouton **"Display"** pour gérer la visibilité/l'ordre des colonnes de la table.
+## 5. Inbox (`/inbox`)
 
-### 4.2 Table des clients
-Colonnes : case à cocher (sélection multiple + "sélectionner tout"), **ID**, **Name** (avec
-sous-libellé "@username"), **Email** (colonne triable via bouton), **Location**, **Status**
-(`subscribed` | `unsubscribed` | `bounced`), et une colonne d'actions (menu contextuel par ligne).
+- `h1` : "Inbox", suivi d'un compteur total **"20"**.
+- Onglets : **All** (sélectionné par défaut) et **Unread**.
+- Liste des messages (panneau de gauche, cliquable). Chaque entrée affiche : expéditeur, date/heure, objet, extrait du corps.
+  - Format de date mixte : heure seule pour le jour courant ("15:48", "15:41", "12:48"), puis "12Nov", "08Nov", "13Oct", "09Oct", "28Sep", etc.
+  - Premiers messages : Alex Smith "Meeting Schedule: Q1 Marketing Strategy Review", Jordan Brown "RE: Project Phoenix - Sprint 3 Update", Taylor Green "Lunch Plans", Morgan White "New Proposal: Project Horizon".
+- Le panneau de lecture (détail d'un mail, `InboxMail.vue`) n'a pas été ouvert pendant l'exploration.
 
-### 4.3 Pagination
-- Pied de table indiquant le nombre de lignes sélectionnées (ex. "1 of 20 row(s) selected").
-- Navigation de pagination : First Page, Previous Page, Page 1, Page 2, Next Page, Last Page
-  (10 lignes par page, 20 clients au total dans le jeu de données mocké).
+## 6. Settings
 
-## 5. Page Inbox (`/inbox`)
-
-- Titre "Inbox" avec compteur total de messages (ex. "20").
-- Onglets de filtre : **All** / **Unread**.
-- Liste de messages (panneau gauche) : expéditeur, heure/date d'envoi, objet, aperçu du corps du
-  message. Chaque message est cliquable.
-- Sélection d'un message ouvre le contenu complet du mail dans un panneau de lecture
-  (`InboxMail.vue`), incluant vraisemblablement des actions (archiver, marquer comme lu, etc.).
-- Modèle de données `Mail` : `id`, `unread`, `from` (User), `subject`, `body`, `date`.
-
-## 6. Section Settings (`/settings/*`)
-
-Sous-navigation commune (onglets verticaux) : **General**, **Members**, **Notifications**,
-**Security**, plus un lien externe "Documentation".
+Sous-navigation commune à tous les sous-écrans : **General**, **Members**, **Notifications**, **Security**, et lien externe **Documentation** (ui4.nuxt.com).
 
 ### 6.1 General (`/settings`)
-Formulaire "Profile" avec bouton **"Save changes"**, composé de champs :
-- **Name*** (texte) — "Will appear on receipts, invoices, and other communication."
-- **Email*** (texte) — "Used to sign in, for email receipts and product updates."
-- **Username*** (texte) — "Your unique username for logging in and your profile URL."
-- **Avatar** (upload image, JPG/GIF/PNG, 1 Mo max) avec bouton **"Choose"**.
-- **Bio** (zone de texte libre, avec liens hypertexte auto-détectés).
+
+- `h1` : "Settings".
+- Carte **Profile** ("These informations will be displayed publicly.") avec bouton **Save changes**.
+- Champs :
+  - **Name\*** : valeur "Benjamin Canac".
+  - **Email\*** : valeur "ben@nuxtlabs.com".
+  - **Username\*** : valeur "benjamincanac".
+  - **Avatar** : aperçu "BC" et bouton **Choose**. Texte d'aide : "JPG, GIF or PNG. 1MB Max."
+  - **Bio** : zone de texte vide. Texte d'aide : "Brief description for your profile. URLs are hyperlinked."
 
 ### 6.2 Members (`/settings/members`)
-- Bouton **"Invite people"** (invitation par email).
-- Champ de recherche **"Search members"**.
-- Liste des membres de l'équipe : nom, `@username`, rôle modifiable via combobox (`member` |
-  `owner`), et bouton d'actions par ligne (ex. retirer le membre).
-- Jeu de données observé : Anthony Fu, Baptiste Leproux, Benjamin Canac (owner), Céline Dumerc,
-  Daniel Roe, Farnabaz, Ferdinand Coumau, Hugo Richard, … (liste plus longue, scrollable).
+
+- Carte **Members** : "Invite new members by email address." avec bouton **Invite people**.
+- Champ **Search members**.
+- Liste (`Anthony Fu` @antfu, `Baptiste Leproux` @larbish, `Benjamin Canac` @benjamincanac, `Céline Dumerc` @celinedumerc, …) :
+  - Chaque ligne : avatar, nom, `@username`, combobox de rôle (**member** ou **owner**), bouton d'action.
+  - Benjamin Canac est **owner**, les autres observés sont **member**.
 
 ### 6.3 Notifications (`/settings/notifications`)
-Deux groupes de préférences, chacun avec des interrupteurs (switch) on/off :
-- **Notification channels** : Email (activé par défaut), Desktop.
-- **Account updates** : Weekly digest, Product updates (activé par défaut), Important updates
-  (activé par défaut, non désactivable pour les mises à jour de sécurité).
+
+- Groupe **Notification channels** ("Where can we notify you?") :
+  - **Email** : "Receive a daily email digest." → activé.
+  - **Desktop** : "Receive desktop notifications." → désactivé.
+- Groupe **Account updates** ("Receive updates about Nuxt UI.") :
+  - **Weekly digest** → désactivé.
+  - **Product updates** → activé.
+  - **Important updates** → activé.
+- Chaque préférence est un switch accessible (rôle `switch`, nom = libellé).
 
 ### 6.4 Security (`/settings/security`)
-- Bloc **Password** : champs "Current password" / "New password" + bouton **"Update"**.
-- Bloc **Account** (zone à risque) : bouton **"Delete account"** — action destructive et
-  irréversible, avec avertissement explicite.
 
-## 7. Éléments transverses / UX
+- Carte **Password** : "Confirm your current password before setting a new one."
+  - Champs **Current password** et **New password**, bouton **Update**.
+- Carte **Account** : "No longer want to use our service? You can delete your account here. This action is not reversible…"
+  - Bouton **Delete account** (action destructive).
 
-- **Recherche globale** (`⌘K`) accessible depuis n'importe quelle page.
-- **Menu de notifications** (`NotificationsSlideover.vue`) accessible depuis un bouton d'icône en
-  en-tête, affichant une liste de notifications (modèle `Notification`).
-- **Bandeau cookies RGPD** persistant tant qu'aucun choix n'est fait (Accept / Opt out).
-- **Responsive** : la sidebar se replie en drawer mobile (bouton "Open/Collapse sidebar" caché en
-  desktop ≥ `lg`).
-- **Thème** : interface en mode clair par défaut (support dark mode probable via Nuxt UI, non
-  vérifié en exploration).
+## 7. Transverse
 
-## 8. Modèle de données (déduit du code source `app/types/index.d.ts`)
+- **Bandeau cookies** : affiché sur toutes les pages. Boutons **Accept** et **Opt out**. Le choix n'a pas été vérifié pour la persistance.
+- **Notifications (F8)** : région toast présente dans le DOM (liste vide au chargement hors bandeau cookies).
+- **Modale New customer** : ouverte avec succès. La fermeture (Cancel, croix X) et la création n'ont pas été testées.
+- **Console** : un avertissement Unovis ("Crosshair: Y accessors have not been configured") apparaît sur Home. Il n'est pas bloquant.
 
-| Entité | Champs principaux |
-|---|---|
-| `User` | id, name, email, avatar, status (`subscribed`\|`unsubscribed`\|`bounced`), location |
-| `Mail` | id, unread, from (User), subject, body, date |
-| `Member` | name, username, role (`member`\|`owner`), avatar |
-| `Stat` | title, icon, value, variation, formatter |
-| `Sale` | id, date, status (`paid`\|`failed`\|`refunded`), email, amount |
-| `Notification` | id, unread, sender (User), body, date |
-| `Period` | `daily` \| `weekly` \| `monthly` |
-| `Range` | start (Date), end (Date) |
+## 8. Anomalies et points d'attention
 
-## 9. API interne observée (`server/api/*.ts`)
+- **Inbox, rendu intermittent** : lors d'une navigation directe vers `/inbox` (après une navigation vers `/customers`), la snapshot ne contenait plus que la sidebar et le bandeau cookies, sans en-tête ni liste. Après rechargement, la page s'affiche correctement. Possible problème d'hydratation ou de timing, à reproduire avant de le considérer comme un bug.
+- **Customers, clic sur "New customer"** : la première tentative a échoué sur une référence de snapshot obsolète. Le clic par sélecteur a fonctionné après rechargement de la page.
+- **Customers, sélection par défaut** : la ligne 2 est cochée au chargement, ce qui active le bouton Delete. Un test de suppression doit en tenir compte.
+- **Formats de date hétérogènes** dans l'Inbox (heure seule pour le jour courant, `DDMon` sinon).
 
-- `GET /api/customers` — liste des clients (`User[]`)
-- `GET /api/mails` — liste des messages (`Mail[]`)
-- `GET /api/members` — liste des membres d'équipe (`Member[]`)
-- `GET /api/notifications` — liste des notifications (`Notification[]`)
+## 9. Écarts avec `exploratory copy.md`
 
-## 10. Pistes de tests E2E à couvrir (non exhaustif)
+| Sujet | Document de référence | Application locale |
+|---|---|---|
+| URL | `dashboard-template.nuxt.dev` | `localhost:3001` |
+| Période Home | Aug 31 - Sep 14, 2026 | Oct 30 - Nov 13, 2026 |
+| KPI Customers | 452 | 438 (variation -11 %) |
+| Modale New customer | Nom, email, etc. | Name et Email uniquement |
+| Sélection par défaut Customers | Non mentionnée | Ligne 2 cochée |
+| Inbox, nombre de messages | 20 | 20 (conforme) |
+| Pagination Customers | 10 par page, 20 au total | 10 par page, 20 au total (conforme) |
+| Notifications, Important updates | Non désactivable | Activé, non testé |
 
-- Navigation entre toutes les sections via la sidebar et vérification du titre de page.
-- Home : changement de période/plage de dates, affichage des 4 KPI, affichage du graphique et de la
-  table des ventes.
-- Customers : recherche par email, sélection de lignes, suppression (modale de confirmation),
-  création d'un client (modale d'ajout), tri de colonne, pagination.
-- Inbox : filtre All/Unread, sélection d'un message et affichage du détail.
-- Settings/General : édition et sauvegarde du profil.
-- Settings/Members : invitation, changement de rôle, recherche.
-- Settings/Notifications : activation/désactivation des switches.
-- Settings/Security : mise à jour du mot de passe, suppression de compte (à tester avec prudence /
-  mock).
+## 10. Pistes de tests E2E (mises à jour)
+
+- Navigation sidebar vers les 4 sections principales et les 4 sous-pages Settings, vérification du `h1`.
+- Home : 4 KPI présents, ouverture du date range picker, changement de granularité, tableau des ventes à 5 lignes, clic sur un KPI qui mène à `/customers`.
+- Customers : filtre par email, sélection et compteur, ouverture et annulation de la modale New customer, tri sur Email, pagination (page 2).
+- Inbox : onglets All / Unread, compte de 20 messages, ouverture d'un message.
+- Settings/General : champs pré-remplis, bouton Save changes.
+- Settings/Members : recherche, changement de rôle.
+- Settings/Notifications : bascule des switches.
+- Settings/Security : formulaire de mot de passe, bouton Delete account (à tester avec précaution).
 - Bandeau cookies : Accept / Opt out.

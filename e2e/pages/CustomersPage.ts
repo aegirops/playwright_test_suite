@@ -4,6 +4,11 @@ import { BasePage } from "./BasePage";
 export class CustomersPage extends BasePage {
   readonly pageHeading: Locator;
   readonly newCustomerButton: Locator;
+  readonly newCustomerDialog: Locator;
+  readonly newCustomerNameInput: Locator;
+  readonly newCustomerEmailInput: Locator;
+  readonly newCustomerCancelButton: Locator;
+  readonly newCustomerCreateButton: Locator;
   readonly searchInput: Locator;
   readonly deleteButton: Locator;
   readonly statusFilter: Locator;
@@ -20,6 +25,7 @@ export class CustomersPage extends BasePage {
   readonly nextPageButton: Locator;
   readonly lastPageButton: Locator;
   readonly pageButtons: Locator;
+  readonly currentPageButton: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -29,6 +35,19 @@ export class CustomersPage extends BasePage {
       level: 1,
     });
     this.newCustomerButton = page.getByRole("button", { name: "New customer" });
+
+    // New customer modal
+    this.newCustomerDialog = page
+      .getByRole("dialog")
+      .filter({ has: page.getByRole("heading", { name: "New customer" }) });
+    this.newCustomerNameInput = this.newCustomerDialog.getByLabel("Name");
+    this.newCustomerEmailInput = this.newCustomerDialog.getByLabel("Email");
+    this.newCustomerCancelButton = this.newCustomerDialog.getByRole("button", {
+      name: "Cancel",
+    });
+    this.newCustomerCreateButton = this.newCustomerDialog.getByRole("button", {
+      name: "Create",
+    });
 
     // Filters and actions
     this.searchInput = page.getByPlaceholder("Filter emails...");
@@ -61,18 +80,24 @@ export class CustomersPage extends BasePage {
     // Pagination (scoped past the sidebar's two unrelated "Main" navigations)
     this.pagination = page
       .getByRole("navigation")
-      .filter({ has: page.getByRole("button", { name: "Next Page" }) });
-    this.firstPageButton = page.getByRole("button", { name: "First Page" });
+      .filter({ has: page.getByRole("button", { name: "Next page" }) });
+    this.firstPageButton = page.getByRole("button", { name: "First page" });
     this.previousPageButton = page.getByRole("button", {
-      name: "Previous Page",
+      name: "Previous page",
     });
-    this.nextPageButton = page.getByRole("button", { name: "Next Page" });
-    this.lastPageButton = page.getByRole("button", { name: "Last Page" });
+    this.nextPageButton = page.getByRole("button", { name: "Next page" });
+    this.lastPageButton = page.getByRole("button", { name: "Last page" });
     this.pageButtons = page.getByRole("button", { name: /Page \d+/ });
+    // The active page is marked with aria-current="page", not aria-pressed.
+    this.currentPageButton = this.pagination.locator('[aria-current="page"]');
   }
 
   async goto() {
     await super.goto("/customers");
+  }
+
+  async waitForTableToLoad() {
+    await expect(this.tableRows.first()).toBeVisible();
   }
 
   async verifyPageLoaded() {
@@ -83,6 +108,14 @@ export class CustomersPage extends BasePage {
 
   async clickNewCustomer() {
     await this.newCustomerButton.click();
+  }
+
+  async cancelNewCustomer() {
+    await this.newCustomerCancelButton.click();
+  }
+
+  async createNewCustomer() {
+    await this.newCustomerCreateButton.click();
   }
 
   async searchCustomers(searchTerm: string) {
@@ -165,6 +198,19 @@ export class CustomersPage extends BasePage {
 
   async getCustomerByEmail(email: string): Promise<Locator> {
     return this.customersTable.locator(`tr:has-text("${email}")`);
+  }
+
+  async sortByEmail() {
+    await this.customersTable
+      .locator("thead")
+      .getByRole("button", { name: "Email" })
+      .click();
+  }
+
+  async getEmailColumnValues(): Promise<string[]> {
+    return this.customersTable
+      .locator("tbody tr td:nth-child(4)")
+      .allTextContents();
   }
 
   async selectAllCustomers() {
@@ -267,54 +313,31 @@ export class CustomersPage extends BasePage {
     }
   }
 
-  async goToPage(pageNumber: number) {
-    const pageButton = this.page.getByRole("button", {
-      name: `Page ${pageNumber}`,
-    });
-    await pageButton.click();
-  }
-
   async getCurrentPage(): Promise<number> {
-    // Find the active page button
-    const activePageButton = this.pageButtons.filter({ hasText: /^\d+$/ });
-    const count = await activePageButton.count();
-
-    for (let i = 0; i < count; i++) {
-      const button = activePageButton.nth(i);
-      const ariaCurrent = await button.getAttribute("aria-current");
-      if (ariaCurrent === "page") {
-        const text = await button.textContent();
-        return parseInt(text || "1");
-      }
-    }
-    return 1;
+    const current = await this.currentPageButton.textContent();
+    return parseInt(current || "1", 10);
   }
 
   async verifyPaginationControls() {
-    await expect(this.pagination).toBeVisible();
     await expect(this.firstPageButton).toBeVisible();
     await expect(this.previousPageButton).toBeVisible();
     await expect(this.nextPageButton).toBeVisible();
     await expect(this.lastPageButton).toBeVisible();
   }
 
-  async waitForTableToLoad() {
-    await expect(this.tableRows.first()).toBeVisible();
+  async navigateToCustomers() {
+    await this.customersLink.click();
   }
 
-  // Helper method to find customers by status
-  async getCustomersByStatus(status: string): Promise<Locator[]> {
-    const rows = await this.tableRows.all();
-    const matchingRows: Locator[] = [];
+  async navigateToHome() {
+    await this.homeLink.click();
+  }
 
-    for (const row of rows) {
-      const statusCell = row.locator("td").nth(5);
-      const statusText = await statusCell.textContent();
-      if (statusText?.includes(status)) {
-        matchingRows.push(row);
-      }
-    }
+  async navigateToInbox() {
+    await this.inboxLink.click();
+  }
 
-    return matchingRows;
+  async navigateToSettings() {
+    await this.settingsGeneralLink.click();
   }
 }

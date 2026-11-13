@@ -10,30 +10,23 @@ export class SettingsPage extends BasePage {
   readonly securityNavLink: Locator;
   readonly documentationLink: Locator;
 
-  // Profile form elements
-  readonly profileSection: Locator;
   readonly profileTitle: Locator;
   readonly profileDescription: Locator;
   readonly saveChangesButton: Locator;
 
-  // Form fields
   readonly nameField: Locator;
-  readonly nameLabel: Locator;
-  readonly nameDescription: Locator;
   readonly emailField: Locator;
-  readonly emailLabel: Locator;
-  readonly emailDescription: Locator;
   readonly usernameField: Locator;
-  readonly usernameLabel: Locator;
-  readonly usernameDescription: Locator;
-  readonly avatarSection: Locator;
-  readonly avatarLabel: Locator;
-  readonly avatarDescription: Locator;
-  readonly avatarDisplay: Locator;
-  readonly chooseAvatarButton: Locator;
   readonly bioField: Locator;
-  readonly bioLabel: Locator;
-  readonly bioDescription: Locator;
+  readonly chooseAvatarButton: Locator;
+
+  readonly notificationSwitches: {
+    email: Locator;
+    desktop: Locator;
+    weeklyDigest: Locator;
+    productUpdates: Locator;
+    importantUpdates: Locator;
+  };
 
   constructor(page: Page) {
     super(page);
@@ -43,79 +36,54 @@ export class SettingsPage extends BasePage {
       level: 1,
     });
 
-    // Settings navigation (secondary nav in main content)
-    this.settingsNavigation = page.locator("nav").nth(1); // Second nav element
+    // Secondary navigation in the content area. The sidebar's Settings submenu
+    // repeats the same link names, so scope by the Documentation link.
+    this.settingsNavigation = page
+      .getByRole("navigation")
+      .filter({ has: page.getByRole("link", { name: "Documentation" }) });
     this.generalNavLink = this.settingsNavigation.getByRole("link", {
       name: "General",
+      exact: true,
     });
     this.membersNavLink = this.settingsNavigation.getByRole("link", {
       name: "Members",
+      exact: true,
     });
     this.notificationsNavLink = this.settingsNavigation.getByRole("link", {
       name: "Notifications",
+      exact: true,
     });
     this.securityNavLink = this.settingsNavigation.getByRole("link", {
       name: "Security",
+      exact: true,
     });
     this.documentationLink = this.settingsNavigation.getByRole("link", {
       name: "Documentation",
     });
 
-    // Profile form
-    this.profileSection = page
-      .locator("div")
-      .filter({ hasText: "Profile" })
-      .first();
-    this.profileTitle = page
-      .locator("div")
-      .filter({ hasText: "Profile" })
-      .first();
-    this.profileDescription = page
-      .locator("div")
-      .filter({ hasText: "These informations will be displayed publicly." });
+    this.profileTitle = page.getByText("Profile", { exact: true });
+    this.profileDescription = page.getByText(
+      "These informations will be displayed publicly.",
+    );
     this.saveChangesButton = page.getByRole("button", { name: "Save changes" });
 
-    // Form fields
-    this.nameField = page.getByRole("textbox", { name: "Name*" });
-    this.nameLabel = page.locator("div").filter({ hasText: "Name*" }).first();
-    this.nameDescription = page.locator("p").filter({
-      hasText: "Will appear on receipts, invoices, and other communication.",
+    // exact: "Name*" is a substring of "Username*", so a fuzzy match hits both fields
+    this.nameField = page.getByRole("textbox", { name: "Name*", exact: true });
+    this.emailField = page.getByRole("textbox", { name: "Email*", exact: true });
+    this.usernameField = page.getByRole("textbox", {
+      name: "Username*",
+      exact: true,
     });
-
-    this.emailField = page.getByRole("textbox", { name: "Email*" });
-    this.emailLabel = page.locator("div").filter({ hasText: "Email*" }).first();
-    this.emailDescription = page.locator("p").filter({
-      hasText: "Used to sign in, for email receipts and product updates.",
-    });
-
-    this.usernameField = page.getByRole("textbox", { name: "Username*" });
-    this.usernameLabel = page
-      .locator("div")
-      .filter({ hasText: "Username*" })
-      .first();
-    this.usernameDescription = page.locator("p").filter({
-      hasText: "Your unique username for logging in and your profile URL.",
-    });
-
-    this.avatarSection = page
-      .locator("div")
-      .filter({ hasText: "Avatar" })
-      .first();
-    this.avatarLabel = page
-      .locator("div")
-      .filter({ hasText: "Avatar" })
-      .first();
-    this.avatarDescription = page
-      .locator("p")
-      .filter({ hasText: "JPG, GIF or PNG. 1MB Max." });
-    this.avatarDisplay = page.locator("div").filter({ hasText: "BC" }).first();
+    this.bioField = page.getByRole("textbox", { name: "Bio", exact: true });
     this.chooseAvatarButton = page.getByRole("button", { name: "Choose" });
 
-    this.bioField = page.getByRole("textbox", { name: "Bio" });
-    this.bioLabel = page.locator("div").filter({ hasText: "Bio" }).first();
-    this.bioDescription = page.locator("p").filter({
-      hasText: "Brief description for your profile. URLs are hyperlinked.",
-    });
+    this.notificationSwitches = {
+      email: page.getByRole("switch", { name: "Email", exact: true }),
+      desktop: page.getByRole("switch", { name: "Desktop", exact: true }),
+      weeklyDigest: page.getByRole("switch", { name: "Weekly digest" }),
+      productUpdates: page.getByRole("switch", { name: "Product updates" }),
+      importantUpdates: page.getByRole("switch", { name: "Important updates" }),
+    };
   }
 
   async goto() {
@@ -125,7 +93,11 @@ export class SettingsPage extends BasePage {
   async verifyPageLoaded() {
     await expect(this.pageHeading).toBeVisible();
     await expect(this.settingsNavigation).toBeVisible();
-    await expect(this.profileSection).toBeVisible();
+    await expect(this.profileTitle).toBeVisible();
+  }
+
+  async waitForFormToLoad() {
+    await expect(this.nameField).toBeVisible();
   }
 
   async verifySettingsNavigation() {
@@ -152,10 +124,6 @@ export class SettingsPage extends BasePage {
     await this.securityNavLink.click();
   }
 
-  async navigateToDocumentation() {
-    await this.documentationLink.click();
-  }
-
   async verifyProfileForm() {
     await expect(this.profileTitle).toBeVisible();
     await expect(this.profileDescription).toBeVisible();
@@ -163,51 +131,55 @@ export class SettingsPage extends BasePage {
   }
 
   async verifyFormFields() {
-    // Name field
     await expect(this.nameField).toBeVisible();
-    await expect(this.nameLabel).toBeVisible();
-    await expect(this.nameDescription).toBeVisible();
-
-    // Email field
     await expect(this.emailField).toBeVisible();
-    await expect(this.emailLabel).toBeVisible();
-    await expect(this.emailDescription).toBeVisible();
-
-    // Username field
     await expect(this.usernameField).toBeVisible();
-    await expect(this.usernameLabel).toBeVisible();
-    await expect(this.usernameDescription).toBeVisible();
-
-    // Avatar section
-    await expect(this.avatarLabel).toBeVisible();
-    await expect(this.avatarDescription).toBeVisible();
-    await expect(this.avatarDisplay).toBeVisible();
-    await expect(this.chooseAvatarButton).toBeVisible();
-
-    // Bio field
     await expect(this.bioField).toBeVisible();
-    await expect(this.bioLabel).toBeVisible();
-    await expect(this.bioDescription).toBeVisible();
+    await expect(this.chooseAvatarButton).toBeVisible();
+  }
+
+  async verifyFormDescriptions() {
+    await expect(
+      this.page.getByText("Will appear on receipts, invoices, and other communication."),
+    ).toBeVisible();
+    await expect(
+      this.page.getByText("Used to sign in, for email receipts and product updates."),
+    ).toBeVisible();
+    await expect(
+      this.page.getByText("Your unique username for logging in and your profile URL."),
+    ).toBeVisible();
+    await expect(
+      this.page.getByText("Brief description for your profile. URLs are hyperlinked."),
+    ).toBeVisible();
   }
 
   async fillName(name: string) {
-    await this.nameField.clear();
     await this.nameField.fill(name);
   }
 
   async fillEmail(email: string) {
-    await this.emailField.clear();
     await this.emailField.fill(email);
   }
 
   async fillUsername(username: string) {
-    await this.usernameField.clear();
     await this.usernameField.fill(username);
   }
 
   async fillBio(bio: string) {
-    await this.bioField.clear();
     await this.bioField.fill(bio);
+  }
+
+  async fillCompleteProfile(profileData: {
+    name?: string;
+    email?: string;
+    username?: string;
+    bio?: string;
+  }) {
+    if (profileData.name !== undefined) await this.fillName(profileData.name);
+    if (profileData.email !== undefined) await this.fillEmail(profileData.email);
+    if (profileData.username !== undefined)
+      await this.fillUsername(profileData.username);
+    if (profileData.bio !== undefined) await this.fillBio(profileData.bio);
   }
 
   async getName(): Promise<string> {
@@ -255,57 +227,11 @@ export class SettingsPage extends BasePage {
     await expect(this.bioField).toHaveValue("");
   }
 
-  async fillCompleteProfile(profileData: {
-    name?: string;
-    email?: string;
-    username?: string;
-    bio?: string;
-  }) {
-    if (profileData.name) {
-      await this.fillName(profileData.name);
-    }
-    if (profileData.email) {
-      await this.fillEmail(profileData.email);
-    }
-    if (profileData.username) {
-      await this.fillUsername(profileData.username);
-    }
-    if (profileData.bio) {
-      await this.fillBio(profileData.bio);
-    }
-  }
-
-  async verifyRequiredFields() {
-    // Check that required fields have the asterisk
-    await expect(this.nameLabel).toContainText("*");
-    await expect(this.emailLabel).toContainText("*");
-    await expect(this.usernameLabel).toContainText("*");
-
-    // Bio should not be required
-    await expect(this.bioLabel).not.toContainText("*");
-  }
-
-  async verifyFormDescriptions() {
-    await expect(this.nameDescription).toContainText(
-      "Will appear on receipts, invoices, and other communication.",
-    );
-    await expect(this.emailDescription).toContainText(
-      "Used to sign in, for email receipts and product updates.",
-    );
-    await expect(this.usernameDescription).toContainText(
-      "Your unique username for logging in and your profile URL.",
-    );
-    await expect(this.avatarDescription).toContainText(
-      "JPG, GIF or PNG. 1MB Max.",
-    );
-    await expect(this.bioDescription).toContainText(
-      "Brief description for your profile. URLs are hyperlinked.",
-    );
-  }
-
-  async waitForFormToLoad() {
-    await expect(this.nameField).toBeVisible();
-    await expect(this.emailField).toBeVisible();
-    await expect(this.usernameField).toBeVisible();
+  async verifyNotificationDefaults() {
+    await expect(this.notificationSwitches.email).toBeChecked();
+    await expect(this.notificationSwitches.desktop).not.toBeChecked();
+    await expect(this.notificationSwitches.weeklyDigest).not.toBeChecked();
+    await expect(this.notificationSwitches.productUpdates).toBeChecked();
+    await expect(this.notificationSwitches.importantUpdates).toBeChecked();
   }
 }

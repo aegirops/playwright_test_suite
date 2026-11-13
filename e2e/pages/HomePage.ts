@@ -7,11 +7,14 @@ export class HomePage extends BasePage {
   readonly pageContent: Locator;
   readonly pageHeading: Locator;
   readonly notificationsButton: Locator;
+  readonly notificationsPanel: Locator;
   readonly quickCreateButton: Locator;
   readonly newMailMenuItem: Locator;
   readonly newCustomerMenuItem: Locator;
   readonly dateRangePickerButton: Locator;
+  readonly datePickerDialog: Locator;
   readonly periodSelect: Locator;
+  readonly periodOptions: Locator;
   readonly customersStatCard: Locator;
   readonly conversionsStatCard: Locator;
   readonly revenueStatCard: Locator;
@@ -22,6 +25,8 @@ export class HomePage extends BasePage {
   readonly salesTable: Locator;
   readonly salesTableHeaders: Locator;
   readonly salesTableRows: Locator;
+  readonly salesTableStatusCells: Locator;
+  readonly salesTableAmountCells: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -39,6 +44,9 @@ export class HomePage extends BasePage {
     this.notificationsButton = page
       .locator("button")
       .filter({ has: page.locator('[class*="i-lucide:bell"]') });
+    this.notificationsPanel = page
+      .getByRole("dialog")
+      .filter({ hasText: "Notifications" });
     this.quickCreateButton = page
       .locator("button")
       .filter({ has: page.locator('[class*="i-lucide:plus"]') });
@@ -51,7 +59,12 @@ export class HomePage extends BasePage {
     this.dateRangePickerButton = page.getByRole("button", {
       name: /\d{1,2}, \d{4}/,
     });
+    // The date picker is a dialog labelled with the selected range; its calendar is role="application", not "grid"
+    this.datePickerDialog = page.getByRole("dialog").filter({
+      has: page.getByRole("heading", { name: /Event date/ }),
+    });
     this.periodSelect = page.getByRole("combobox");
+    this.periodOptions = page.getByRole("option");
 
     // Stats cards: the accessible link for each card is a zero-width
     // "stretched link" overlay (by design in the underlying UI library), so
@@ -74,6 +87,8 @@ export class HomePage extends BasePage {
     this.salesTable = page.getByRole("table");
     this.salesTableHeaders = this.salesTable.locator("thead th");
     this.salesTableRows = this.salesTable.locator("tbody tr");
+    this.salesTableStatusCells = this.salesTableRows.locator("td:nth-child(3)");
+    this.salesTableAmountCells = this.salesTableRows.locator("td:nth-child(5)");
   }
 
   async goto() {
@@ -117,6 +132,12 @@ export class HomePage extends BasePage {
     await this.page.getByRole("option", { name: period }).click();
   }
 
+  async verifyPeriodOptions(expectedOptions: string[]) {
+    await this.periodSelect.click();
+    await expect(this.periodOptions).toHaveText(expectedOptions);
+    await this.page.keyboard.press("Escape");
+  }
+
   getStatCard(title: StatCardTitle): Locator {
     return this.pageContent
       .locator('[data-slot="root"]')
@@ -132,6 +153,12 @@ export class HomePage extends BasePage {
     await expect(this.conversionsStatCard).toBeVisible();
     await expect(this.revenueStatCard).toBeVisible();
     await expect(this.ordersStatCard).toBeVisible();
+  }
+
+  async verifyStatsCardsHaveValues() {
+    for (const title of ["Customers", "Conversions", "Revenue", "Orders"] as const) {
+      await expect(this.getStatCard(title)).toContainText(/\d/);
+    }
   }
 
   async verifyRevenueChartVisible() {
@@ -153,6 +180,22 @@ export class HomePage extends BasePage {
       await expect(this.salesTableHeaders.nth(i)).toContainText(
         expectedHeaders[i],
       );
+    }
+  }
+
+  async verifySalesTableStatuses() {
+    const statuses = await this.salesTableStatusCells.allTextContents();
+    expect(statuses.length).toBeGreaterThan(0);
+    for (const status of statuses) {
+      expect(["paid", "failed", "refunded"]).toContain(status.trim());
+    }
+  }
+
+  async verifySalesTableAmountsInEuro() {
+    const amounts = await this.salesTableAmountCells.allTextContents();
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const amount of amounts) {
+      expect(amount.trim()).toMatch(/^€\d/);
     }
   }
 }

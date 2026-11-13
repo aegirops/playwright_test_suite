@@ -13,22 +13,17 @@ export class InboxPage extends BasePage {
     super(page);
 
     this.pageHeading = page.getByRole("heading", { name: "Inbox", level: 1 });
-    this.emailCount = page.locator("div").filter({ hasText: /^\d+$/ }).first();
+    // Total count shown next to the Inbox heading
+    this.emailCount = this.pageHeading.locator("xpath=following-sibling::*[1]");
 
     // Tabs
     this.allTab = page.getByRole("tab", { name: "All" });
     this.unreadTab = page.getByRole("tab", { name: "Unread" });
 
     // Email list
-    this.emailList = page
-      .locator("div")
-      .filter({ hasText: /Alex Smith|Jordan Brown|Taylor Green/ })
-      .first()
-      .locator("..");
-    this.emailItems = page.locator('div[cursor="pointer"]').filter({
-      hasText:
-        /Alex Smith|Jordan Brown|Taylor Green|Morgan White|Casey Gray|Jamie Johnson|Riley Davis|Kelly Wilson|Drew Moore|Jordan Taylor|Morgan Anderson|Casey Thomas|Jamie Jackson|Riley White|Kelly Harris|Drew Martin|Alex Thompson|Jordan Garcia|Taylor Rodriguez|Morgan Lopez/,
-    });
+    this.emailList = page.locator("div.overflow-y-auto.divide-y");
+    // Each email row is a clickable div with a left border; no accessible role
+    this.emailItems = page.locator("div.cursor-pointer.border-l-2");
   }
 
   async goto() {
@@ -101,22 +96,15 @@ export class InboxPage extends BasePage {
     await email.click();
   }
 
+  // Sender and time share the first row: sender is a div, time is a span
   async getEmailSender(emailElement: Locator): Promise<string> {
-    const senderElement = emailElement
-      .locator("div")
-      .first()
-      .locator("div")
-      .first();
-    return (await senderElement.textContent()) || "";
+    const senderRow = emailElement.locator("> div").first();
+    return ((await senderRow.locator("> div").first().textContent()) || "").trim();
   }
 
   async getEmailTime(emailElement: Locator): Promise<string> {
-    const timeElement = emailElement
-      .locator("div")
-      .first()
-      .locator("div")
-      .last();
-    return (await timeElement.textContent()) || "";
+    const senderRow = emailElement.locator("> div").first();
+    return ((await senderRow.locator("> span").first().textContent()) || "").trim();
   }
 
   async getEmailSubject(emailElement: Locator): Promise<string> {
@@ -141,31 +129,14 @@ export class InboxPage extends BasePage {
     await expect(this.emailItems.first()).toBeVisible();
   }
 
-  // Helper method to search for specific email patterns
-  async findEmailsByPattern(pattern: RegExp): Promise<Locator[]> {
-    const count = await this.emailItems.count();
-    const matchingEmails: Locator[] = [];
-
-    for (let i = 0; i < count; i++) {
-      const email = this.emailItems.nth(i);
-      const text = (await email.textContent()) || "";
-      if (pattern.test(text)) {
-        matchingEmails.push(email);
-      }
-    }
-
-    return matchingEmails;
+  async verifyEmailStructure(emailElement: Locator) {
+    await expect(emailElement.locator("p").first()).toBeVisible();
+    await expect(emailElement.locator("p").last()).toBeVisible();
   }
 
-  // Verify specific email content structure
-  async verifyEmailStructure(emailElement: Locator) {
-    // Each email should have sender info, subject, and preview
-    const senderSection = emailElement.locator("div").first();
-    const subjectElement = emailElement.locator("p").first();
-    const previewElement = emailElement.locator("p").last();
-
-    await expect(senderSection).toBeVisible();
-    await expect(subjectElement).toBeVisible();
-    await expect(previewElement).toBeVisible();
+  async verifyUnreadCountMatches(expected: number) {
+    await this.clickUnreadTab();
+    await expect(this.emailItems).toHaveCount(expected);
+    await this.clickAllTab();
   }
 }

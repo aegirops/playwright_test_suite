@@ -27,9 +27,8 @@ export class BasePage {
     this.sidebarCollapse = page.getByRole("button", {
       name: "Collapse sidebar",
     });
-    this.searchButton = page.getByRole("button", {
-      name: /Search.*(⌘|Ctrl).*K/,
-    });
+    // Accessible name is "Search… Ctrl k" (lowercase k), so match the prefix only
+    this.searchButton = page.getByRole("button", { name: /^Search/ });
     this.userMenuButton = page.getByRole("button", {
       name: "Benjamin Canac Benjamin Canac",
     });
