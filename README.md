@@ -10,53 +10,78 @@ A Nuxt dashboard application with a Playwright end-to-end test suite built on th
 ## Quick Start
 
 ```bash
-npm i                              # Install dependencies (also runs nuxt prepare)
-npx playwright install             # Install browsers for Playwright (first run only)
-npm run dev                        # Start the app locally on http://localhost:3000
+npm i                      # Install dependencies (also runs nuxt prepare)
+npx playwright install     # Install browsers for Playwright (first run only)
+npm run dev                # Start the app on http://localhost:3001
+npm test                   # Run the Playwright tests
 ```
 
 ## Scripts
 
-| Script                     | Description                                                              |
-| -------------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`              | Start the Nuxt dev server on port 3000                                   |
-| `npm run dev:e2e`          | Start the Nuxt dev server on port 3001 (used by Playwright)              |
-| `npm run build`            | Build the application for production                                     |
-| `npm run preview`          | Preview the production build                                             |
-| `npm run generate`         | Generate a static site                                                   |
-| `npm run e2e-playwright`   | Run the Playwright suite on Chromium                                     |
-| `npm run lint`             | Lint the project with ESLint                                             |
-| `npm run typecheck`        | Run Nuxt/TypeScript type checking                                        |
-| `npm run record:interactive` | Open Playwright codegen against `http://localhost:3000`                |
-| `npm run record:direct`    | Record a test to `e2e/inbox-record.spec.ts`                              |
-| `npm run record:viewport`  | Record with a 1280x720 viewport to `e2e/inbox-record.spec.ts`            |
-| `npm run record:mobile`    | Record with the iPhone 13 device profile to `e2e/inbox-record.spec.ts`   |
-| `npm run clean`            | Remove `.nuxt`, `dist`, `.output` and the cache in `node_modules`        |
+| Script             | Description                                                    |
+| ------------------ | -------------------------------------------------------------- |
+| `npm run dev`      | Start the Nuxt dev server on http://localhost:3001             |
+| `npm test`         | Run the Playwright suite on Chromium                           |
+| `npm run test:ui`  | Run the suite in Playwright's interactive UI mode              |
+| `npm run codegen`  | Open Playwright codegen against http://localhost:3001          |
 
 ## Running the E2E Tests
 
-Playwright starts the dev server automatically through the `webServer` option in [playwright.config.ts](playwright.config.ts), using `npm run dev:e2e` on `http://localhost:3001`. If a server is already running on that port, it is reused outside of CI.
+Playwright starts the dev server automatically through the `webServer` option in [playwright.config.ts](playwright.config.ts), using `npm run dev` on `http://localhost:3001`. If a server is already running on that port, it is reused outside of CI.
 
 ```bash
-npm run e2e-playwright                       # Run all tests on Chromium
+npm test                                     # Run all tests on Chromium
 npx playwright test e2e/tests/inbox.spec.ts  # Run a single spec file
-npx playwright test --ui                     # Open the interactive UI mode
+npm run test:ui                              # Open the interactive UI mode
 npx playwright show-report                   # Open the last HTML report
 ```
 
-Playwright is configured for Chromium, Firefox and WebKit, but the `e2e-playwright` script only runs Chromium. To run every browser, use `npx playwright test`.
+Only Chromium is enabled in [playwright.config.ts](playwright.config.ts); uncomment other projects there to test more browsers.
 
 ## Project Structure
 
 ```
-app/          Nuxt application (pages, components, layouts, composables)
-server/api/   Mock API routes (customers, mails, members, notifications)
+app/            Nuxt application (pages, components, layouts, composables)
+server/api/     Mock API routes (customers, mails, members, notifications)
 e2e/
-├── pages/    Page Object classes (BasePage, HomePage, InboxPage, ...)
-├── tests/    Playwright specs
-└── README.md Test suite architecture and conventions
+├── exploratory/  Exploration notes of the app, used as source specs
+├── pages/        Page Object classes (BasePage, HomePage, InboxPage, ...)
+├── tests/        Playwright specs
+├── seed.spec.ts  Seed test used by the planner and generator agents
+└── README.md     Test suite architecture and conventions
+specs/          Functional analysis and test plans (see AI Agent Workflow)
+.github/agents/ Custom Copilot agents (analyst, planner, generator, healer)
 playwright.config.ts
 ```
+
+## AI Agent Workflow
+
+Four custom agents in [.github/agents/](.github/agents/) chain together, each handing a Markdown file to the next:
+
+```
+Markdown specs (e.g. e2e/exploratory/exploratory.md)
+   │  playwright-test-analyst
+   ▼
+specs/functional-analysis.md   (functional mapping, scenarios, Gherkin cases TC-*)
+   │  playwright-test-planner   (verifies the cases in the live app)
+   ▼
+specs/<name>.plan.md
+   │  playwright-test-generator (one scenario at a time, seed: e2e/seed.spec.ts)
+   ▼
+e2e/tests/*.spec.ts
+   │  playwright-test-healer    (fixes failing tests)
+   ▼
+passing tests
+```
+
+| Agent                       | Input                                  | Output                           |
+| --------------------------- | -------------------------------------- | -------------------------------- |
+| `playwright-test-analyst`   | Requirements / exploration Markdown    | `specs/functional-analysis.md`   |
+| `playwright-test-planner`   | `functional-analysis.md`, running app  | `specs/<name>.plan.md`           |
+| `playwright-test-generator` | One scenario of the plan, seed test    | Spec file in `e2e/tests/`        |
+| `playwright-test-healer`    | Failing tests                          | Fixed tests                      |
+
+The app must be running on `http://localhost:3001` (`npm run dev`) when the planner, generator and healer explore it. See [specs/README.md](specs/README.md) for the prompt to give each agent.
 
 ## CI
 
@@ -68,6 +93,6 @@ On CI (when the `CI` environment variable is set), the suite:
 
 ## Troubleshooting
 
-- **Port already in use:** stop the process using port 3000 or 3001, or change the port in `package.json` and `playwright.config.ts`.
+- **Port already in use:** stop the process using port 3001, or change the port in `package.json` and `playwright.config.ts`.
 - **Browser not found:** run `npx playwright install`.
-- **Stale Nuxt build artifacts:** run `npm run clean` and then `npm i`.
+- **Stale Nuxt build artifacts:** delete `.nuxt` and run `npm i`.
